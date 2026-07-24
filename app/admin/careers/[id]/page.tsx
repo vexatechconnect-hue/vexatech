@@ -420,7 +420,7 @@ export default function ApplicantProfilePage({ params }: { params: Promise<{ id:
 
           {/* Tab Views */}
           {activeTab === "profile" && (
-            <div className="bg-white border border-gray-100 rounded-[2rem] p-8 md:p-10 shadow-xs space-y-8">
+            <div className="bg-white border border-gray-100 rounded-4xl p-8 md:p-10 shadow-xs space-y-8">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 <div className="flex items-start gap-4">
                   <div className="w-10 h-10 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-center text-gray-400 shrink-0">
@@ -554,7 +554,7 @@ export default function ApplicantProfilePage({ params }: { params: Promise<{ id:
           )}
 
           {activeTab === "resume" && (
-            <div className="bg-white border border-gray-100 rounded-[2rem] p-6 shadow-xs flex flex-col space-y-6">
+            <div className="bg-white border border-gray-100 rounded-4xl p-6 shadow-xs flex flex-col space-y-6">
               {/* Header triggers */}
               <div className="flex items-center justify-between">
                 <div>
@@ -608,7 +608,7 @@ export default function ApplicantProfilePage({ params }: { params: Promise<{ id:
           )}
 
           {activeTab === "email" && (
-            <div className="bg-white border border-gray-100 rounded-[2rem] p-8 md:p-10 shadow-xs space-y-8">
+            <div className="bg-white border border-gray-100 rounded-4xl p-8 md:p-10 shadow-xs space-y-8">
               <div>
                 <h3 className="text-lg font-bold text-gray-900">Email Notification Center</h3>
                 <p className="text-xs text-gray-400 font-medium mt-1">Compose and send emails directly to the applicant.</p>
@@ -725,7 +725,7 @@ export default function ApplicantProfilePage({ params }: { params: Promise<{ id:
         {/* Right column (Timeline & Notes Sidebar) */}
         <div className="space-y-8">
           {/* Internal Notes Sidebar */}
-          <div className="bg-white border border-gray-100 rounded-[2rem] p-6 shadow-xs flex flex-col space-y-6">
+          <div className="bg-white border border-gray-100 rounded-4xl p-6 shadow-xs flex flex-col space-y-6">
             <div className="border-b border-gray-50 pb-4">
               <h4 className="text-sm font-bold text-gray-900">Internal HR Notes</h4>
               <p className="text-[10px] text-gray-400 font-semibold mt-0.5">Notes visible only to VEXA TECH staff</p>
@@ -774,7 +774,7 @@ export default function ApplicantProfilePage({ params }: { params: Promise<{ id:
           </div>
 
           {/* Stepper Pipeline timeline */}
-          <div className="bg-white border border-gray-100 rounded-[2rem] p-6 shadow-xs space-y-6">
+          <div className="bg-white border border-gray-100 rounded-4xl p-6 shadow-xs space-y-6">
             <div className="border-b border-gray-50 pb-4">
               <h4 className="text-sm font-bold text-gray-900">Application Timeline</h4>
               <p className="text-[10px] text-gray-400 font-semibold mt-0.5">Chronological candidate logs</p>
