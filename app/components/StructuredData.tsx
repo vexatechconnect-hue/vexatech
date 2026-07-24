@@ -162,7 +162,7 @@ export default function StructuredData() {
         "name": "What is VEXA TECH?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "VEXA TECH is a premium AI, software development, and digital solutions company. We engineer custom web platforms, scalable SaaS products, business automation, UI/UX designs, and growth-driven SEO and marketing strategies for modern startups and enterprises looking to scale with confidence."
+          "text": "VEXA TECH is a premium AI, SaaS, software development, and digital growth agency helping startups and businesses scale through custom digital solutions."
         }
       },
       {
@@ -170,39 +170,71 @@ export default function StructuredData() {
         "name": "What services does VEXA TECH provide?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "We offer a full suite of digital engineering services including custom AI development & integrations, enterprise web development (Next.js, React, Node), premium UI/UX design, branding, technical SEO & Answer Engine Optimization (AEO), digital marketing, SaaS product development, and workflow automation."
+          "text": "We provide custom AI solutions, SaaS products, enterprise web development, UI/UX design, branding, business automation, technical SEO, and data-driven digital marketing."
         }
       },
       {
         "@type": "Question",
-        "name": "Why choose VEXA TECH?",
+        "name": "Does VEXA TECH build AI products?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "We prioritize technical excellence, performance, and transparency. Unlike generic agencies, we don't use templates or build standard MVPs. We create state-of-the-art, high-performance systems with clear business-focused architectures that ensure fast loading speeds, robust security, and future-proof scaling."
+          "text": "Yes, VEXA TECH builds custom AI products including custom LLM integrations, conversational AI agents, predictive analytics models, and automated intelligence layers."
         }
       },
       {
         "@type": "Question",
-        "name": "What AI services do you offer?",
+        "name": "Does VEXA TECH offer SaaS development?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "We build bespoke AI solutions, including custom LLM integrations, conversational AI agents, predictive analytics models, machine learning data pipelines, and automated intelligence layers that streamline business operations and enhance customer experiences."
+          "text": "Yes, VEXA TECH offers comprehensive SaaS development, including secure multi-tenant architectures, cloud scaling, database modeling, and billing integrations like Stripe."
         }
       },
       {
         "@type": "Question",
-        "name": "Do you build SaaS platforms?",
+        "name": "Where is VEXA TECH located?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Yes, we specialize in architecting multi-tenant SaaS products from the ground up. This includes secure user authentication, subscription and payment gateway integrations (Stripe, PayPal), robust database modeling, and highly scalable cloud deployments."
+          "text": "VEXA TECH is based in Madurai, Tamil Nadu, India, serving clients globally with premium remote software engineering and consulting."
         }
       },
       {
         "@type": "Question",
-        "name": "Do you provide SEO?",
+        "name": "How can businesses contact VEXA TECH?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Yes, we implement next-generation technical SEO and Answer Engine Optimization (AEO). We optimize core web vitals, metadata architectures, structured schema markups, and topical authority matrices to ensure high visibility across both Google and AI search systems like ChatGPT, Gemini, Claude, and Perplexity."
+          "text": "Businesses can contact us by emailing contact@vexatech.in or through our website contact form at https://www.vexatech.in/contact."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does VEXA TECH provide UI/UX Design?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes, VEXA TECH provides strategic, conversion-oriented UI/UX design and corporate branding services that captivate and convert users."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does VEXA TECH provide SEO?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes, VEXA TECH provides advanced technical SEO and AEO (Answer Engine Optimization) designed to rank businesses highly on Google and search bots like ChatGPT and Gemini."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does VEXA TECH build custom software?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes, VEXA TECH engineers scalable custom software platforms, internal tools, and business automation pipelines matching exact technical specifications."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does VEXA TECH offer digital marketing?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes, VEXA TECH offers digital growth strategies, performance marketing, search engine optimization, and brand narrative design to help businesses grow faster."
         }
       }
     ]

@@ -12,35 +12,43 @@ interface FAQItem {
 const faqs: FAQItem[] = [
   {
     question: "What is VEXA TECH?",
-    answer: "VEXA TECH is a premium AI, software development, and digital solutions company. We engineer custom web platforms, scalable SaaS products, business automation, UI/UX designs, and growth-driven SEO and marketing strategies for modern startups and enterprises looking to scale with confidence."
+    answer: "VEXA TECH is a premium AI, SaaS, software development, and digital growth agency helping startups and businesses scale through custom digital solutions."
   },
   {
     question: "What services does VEXA TECH provide?",
-    answer: "We offer a full suite of digital engineering services including custom AI development & integrations, enterprise web development (Next.js, React, Node), premium UI/UX design, branding, technical SEO & Answer Engine Optimization (AEO), digital marketing, SaaS product development, and workflow automation."
+    answer: "We provide custom AI solutions, SaaS products, enterprise web development, UI/UX design, branding, business automation, technical SEO, and data-driven digital marketing."
   },
   {
-    question: "Why choose VEXA TECH?",
-    answer: "We prioritize technical excellence, performance, and transparency. Unlike generic agencies, we don't use templates or build standard MVPs. We create state-of-the-art, high-performance systems with clear business-focused architectures that ensure fast loading speeds, robust security, and future-proof scaling."
+    question: "Does VEXA TECH build AI products?",
+    answer: "Yes, VEXA TECH builds custom AI products including custom LLM integrations, conversational AI agents, predictive analytics models, and automated intelligence layers."
   },
   {
-    question: "What AI services do you offer?",
-    answer: "We build bespoke AI solutions, including custom LLM integrations, conversational AI agents, predictive analytics models, machine learning data pipelines, and automated intelligence layers that streamline business operations and enhance customer experiences."
+    question: "Does VEXA TECH offer SaaS development?",
+    answer: "Yes, VEXA TECH offers comprehensive SaaS development, including secure multi-tenant architectures, cloud scaling, database modeling, and billing integrations like Stripe."
   },
   {
-    question: "Do you build SaaS platforms?",
-    answer: "Yes, we specialize in architecting multi-tenant SaaS products from the ground up. This includes secure user authentication, subscription and payment gateway integrations (Stripe, PayPal), robust database modeling, and highly scalable cloud deployments."
+    question: "Where is VEXA TECH located?",
+    answer: "VEXA TECH is based in Madurai, Tamil Nadu, India, serving clients globally with premium remote software engineering and consulting."
   },
   {
-    question: "Do you provide SEO?",
-    answer: "Yes, we implement next-generation technical SEO and Answer Engine Optimization (AEO). We optimize core web vitals, metadata architectures, structured schema markups, and topical authority matrices to ensure high visibility across both Google and AI search systems like ChatGPT, Gemini, Claude, and Perplexity."
+    question: "How can businesses contact VEXA TECH?",
+    answer: "Businesses can contact us by emailing contact@vexatech.in or through our website contact form at https://www.vexatech.in/contact."
   },
   {
-    question: "How long does development take?",
-    answer: "Timeline varies based on scope. A premium marketing site or branding project typically takes 4–6 weeks, while a complex SaaS platform, custom database application, or AI integration runs between 8–16 weeks. We work in sprints with continuous staging access and transparent weekly updates."
+    question: "Does VEXA TECH provide UI/UX Design?",
+    answer: "Yes, VEXA TECH provides strategic, conversion-oriented UI/UX design and corporate branding services that captivate and convert users."
   },
   {
-    question: "How much does a website cost?",
-    answer: "Our projects are custom-tailored to your exact business specifications. A bespoke, high-performance enterprise landing page or corporate website starts around $5,000, while custom SaaS platforms, complex web applications, or AI integrations range depending on complexity and required features."
+    question: "Does VEXA TECH provide SEO?",
+    answer: "Yes, VEXA TECH provides advanced technical SEO and AEO (Answer Engine Optimization) designed to rank businesses highly on Google and search bots like ChatGPT and Gemini."
+  },
+  {
+    question: "Does VEXA TECH build custom software?",
+    answer: "Yes, VEXA TECH engineers scalable custom software platforms, internal tools, and business automation pipelines matching exact technical specifications."
+  },
+  {
+    question: "Does VEXA TECH offer digital marketing?",
+    answer: "Yes, VEXA TECH offers digital growth strategies, performance marketing, search engine optimization, and brand narrative design to help businesses grow faster."
   }
 ];
 

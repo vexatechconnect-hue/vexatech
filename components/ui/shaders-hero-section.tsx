@@ -3,7 +3,7 @@
 import type React from "react"
 import Link from "next/link"
 import { motion } from "framer-motion"
-import { ArrowRight, Terminal } from "lucide-react"
+import { ArrowRight } from "lucide-react"
 
 interface ShaderBackgroundProps {
   children: React.ReactNode

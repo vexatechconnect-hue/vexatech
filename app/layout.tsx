@@ -17,9 +17,10 @@ export const viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "VEXA TECH | Premium AI & Software Development Company",
-  description: "VEXA TECH helps businesses grow with AI solutions, premium website development, UI/UX design, branding, SEO, digital marketing, SaaS development, and business automation.",
+  title: "VEXA TECH | AI, SaaS, Software Development & Digital Growth Agency",
+  description: "VEXA TECH is a premium AI and digital engineering company helping startups and businesses scale through AI solutions, SaaS products, enterprise web development, UI/UX design, branding, automation, SEO, and digital marketing.",
   metadataBase: new URL("https://www.vexatech.in"),
+  manifest: "/manifest.json",
   alternates: {
     canonical: "/",
   },
@@ -39,9 +40,16 @@ export const metadata: Metadata = {
     shortcut: "/icon.png",
     apple: "/apple-touch-icon.png",
   },
+  appleWebApp: {
+    title: "VEXA TECH",
+    statusBarStyle: "default",
+  },
+  other: {
+    "msapplication-TileColor": "#FAFAFA",
+  },
   openGraph: {
-    title: "VEXA TECH | Premium AI & Software Development Company",
-    description: "VEXA TECH helps businesses grow with AI solutions, premium website development, UI/UX design, branding, SEO, digital marketing, SaaS development, and business automation.",
+    title: "VEXA TECH | AI, SaaS, Software Development & Digital Growth Agency",
+    description: "VEXA TECH is a premium AI and digital engineering company helping startups and businesses scale through AI solutions, SaaS products, enterprise web development, UI/UX design, branding, automation, SEO, and digital marketing.",
     url: "https://www.vexatech.in",
     siteName: "VEXA TECH",
     images: [
@@ -49,7 +57,7 @@ export const metadata: Metadata = {
         url: "/og-image.png",
         width: 1200,
         height: 630,
-        alt: "VEXA TECH - Premium AI & Software Development Company",
+        alt: "VEXA TECH - Premium AI & Software Development Agency",
       },
     ],
     locale: "en_US",
@@ -57,8 +65,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "VEXA TECH | Premium AI & Software Development Company",
-    description: "VEXA TECH helps businesses grow with AI solutions, premium website development, UI/UX design, branding, SEO, digital marketing, SaaS development, and business automation.",
+    title: "VEXA TECH | AI, SaaS, Software Development & Digital Growth Agency",
+    description: "VEXA TECH is a premium AI and digital engineering company helping startups and businesses scale through AI solutions, SaaS products, enterprise web development, UI/UX design, branding, automation, SEO, and digital marketing.",
     images: ["/og-image.png"],
     creator: "@vexatech",
   },
