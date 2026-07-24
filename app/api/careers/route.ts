@@ -16,7 +16,7 @@ export async function POST(req: Request) {
 
     const data = await req.json();
 
-    // Basic validation
+    // Basic validation (excluding resumeURL/FileName which are uploaded next in client background)
     const requiredFields = [
       "fullName",
       "email",
@@ -28,8 +28,6 @@ export async function POST(req: Request) {
       "qualification",
       "skills",
       "coverLetter",
-      "resumeURL",
-      "resumeFileName",
     ];
 
     for (const field of requiredFields) {
@@ -86,31 +84,84 @@ export async function POST(req: Request) {
       coverLetter: data.coverLetter,
       linkedin: data.linkedin || "",
       portfolio: data.portfolio || "",
-      resumeURL: data.resumeURL,
-      resumeFileName: data.resumeFileName,
-      status: "New",
+      resumeURL: "",
+      resumeFileName: "",
+      status: "Uploading Resume...",
       createdAt: Date.now(),
     };
 
     // Save to Firestore
     await db.collection("careerApplications").doc(appId).set(application);
 
-    // Trigger Notifications (Email to HR & Candidate)
-    try {
-      await sendCareerNotifications(application);
-    } catch (emailError) {
-      console.error("Email notification error:", emailError);
-    }
-
     return NextResponse.json({
       success: true,
-      message: "Application submitted successfully",
+      message: "Application metadata initialized. Resume upload needed.",
       appId,
     }, { status: 200 });
 
   } catch (error: unknown) {
     const errMsg = error instanceof Error ? error.message : "Unknown error";
     console.error("Career application API failure:", error);
+    return NextResponse.json({ error: "Internal Server Error", details: errMsg }, { status: 500 });
+  }
+}
+
+export async function PATCH(req: Request) {
+  try {
+    const data = await req.json();
+    const { appId, status, resumeURL, resumeFileName } = data;
+
+    if (!appId) {
+      return NextResponse.json({ error: "Missing appId parameter" }, { status: 400 });
+    }
+    if (!status) {
+      return NextResponse.json({ error: "Missing status parameter" }, { status: 400 });
+    }
+
+    const docRef = db.collection("careerApplications").doc(appId);
+    const docSnap = await docRef.get();
+
+    if (!docSnap.exists) {
+      return NextResponse.json({ error: "Application not found" }, { status: 404 });
+    }
+
+    const updates: Record<string, string | number> = {
+      status,
+      updatedAt: Date.now(),
+    };
+
+    if (status === "New") {
+      if (!resumeURL || !resumeFileName) {
+        return NextResponse.json({ error: "Missing resume details for completion" }, { status: 400 });
+      }
+      updates.resumeURL = resumeURL;
+      updates.resumeFileName = resumeFileName;
+      updates.uploadedAt = Date.now();
+    }
+
+    await docRef.update(updates);
+
+    // If status is "New", trigger notifications
+    if (status === "New") {
+      const fullDoc = {
+        ...(docSnap.data() as Record<string, unknown>),
+        ...updates,
+      } as unknown as Parameters<typeof sendCareerNotifications>[0];
+      try {
+        await sendCareerNotifications(fullDoc);
+      } catch (emailError) {
+        console.error("Email notification error in PATCH:", emailError);
+      }
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: `Status updated to ${status}`,
+    }, { status: 200 });
+
+  } catch (error: unknown) {
+    const errMsg = error instanceof Error ? error.message : "Unknown error";
+    console.error("PATCH career application API failure:", error);
     return NextResponse.json({ error: "Internal Server Error", details: errMsg }, { status: 500 });
   }
 }

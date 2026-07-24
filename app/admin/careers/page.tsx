@@ -25,6 +25,8 @@ import {
   ArrowRight
 } from "lucide-react";
 import PageHeader from "@/app/components/admin/PageHeader";
+import { db } from "@/app/lib/firebase";
+import { collection, query, orderBy, onSnapshot } from "firebase/firestore";
 
 interface CareerApplication {
   id: string;
@@ -46,7 +48,7 @@ interface CareerApplication {
   portfolio?: string;
   resumeURL: string;
   resumeFileName: string;
-  status: "New" | "Shortlisted" | "Interview" | "Rejected" | "Hired";
+  status: "New" | "Shortlisted" | "Interview" | "Rejected" | "Hired" | "Uploading Resume..." | "Resume Upload Failed";
   createdAt: number;
   updatedAt?: number;
 }
@@ -57,6 +59,8 @@ const statusColors = {
   Interview: "text-amber-600 bg-amber-50 border-amber-100",
   Hired: "text-emerald-600 bg-emerald-50 border-emerald-100",
   Rejected: "text-red-600 bg-red-50 border-red-100",
+  "Uploading Resume...": "text-sky-600 bg-sky-50 border-sky-100 animate-pulse",
+  "Resume Upload Failed": "text-rose-600 bg-rose-50 border-rose-100",
 };
 
 export default function AdminCareersPage() {
@@ -67,26 +71,36 @@ export default function AdminCareersPage() {
   const [timeFilter, setTimeFilter] = useState<string>("all"); // "all", "today", "week", "month"
   const [selectedApp, setSelectedApp] = useState<CareerApplication | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
+  const [now] = useState(() => Date.now());
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const itemsPerPage = 8;
 
-  const fetchApplications = async () => {
-    try {
-      setLoading(true);
-      const res = await fetch("/api/admin/careers");
-      if (res.ok) {
-        const data = await res.json();
-        setApplications(data);
-      }
-    } catch (error) {
-      console.error("Failed to load applications:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  // Real-time synchronization using onSnapshot
   useEffect(() => {
-    fetchApplications();
+    const q = query(collection(db, "careerApplications"), orderBy("createdAt", "desc"));
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const apps = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      })) as CareerApplication[];
+      setApplications(apps);
+      setLoading(false);
+    }, (error) => {
+      console.warn("Firestore real-time read restricted by rules, using fallbacks:", error.message);
+      // Fallback API polling
+      fetch("/api/admin/careers")
+        .then(res => res.json())
+        .then(data => {
+          setApplications(data);
+          setLoading(false);
+        })
+        .catch(err => {
+          console.error("Dashboard database polling failed:", err);
+          setLoading(false);
+        });
+    });
+
+    return () => unsubscribe();
   }, []);
 
   const updateStatus = async (id: string, newStatus: CareerApplication["status"]) => {
@@ -166,25 +180,25 @@ export default function AdminCareersPage() {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `VexaTech_Recruitment_Report_${Date.now()}.csv`);
+    link.setAttribute("download", `VexaTech_Recruitment_Report_${filteredApplications.length}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
   };
 
   // Filter & Search Logic
+  // eslint-disable-next-line react-hooks/preserve-manual-memoization
   const filteredApplications = useMemo(() => {
-    const now = Date.now();
     const oneDay = 24 * 60 * 60 * 1000;
 
     return applications.filter(app => {
       // 1. Search Query (Name, Email, Phone, College)
-      const query = search.toLowerCase();
+      const searchQuery = search.toLowerCase();
       const matchSearch =
-        app.fullName.toLowerCase().includes(query) ||
-        app.email.toLowerCase().includes(query) ||
-        app.phone.includes(query) ||
-        (app.currentCompanyCollege || "").toLowerCase().includes(query);
+        app.fullName.toLowerCase().includes(searchQuery) ||
+        app.email.toLowerCase().includes(searchQuery) ||
+        app.phone.includes(searchQuery) ||
+        (app.currentCompanyCollege || "").toLowerCase().includes(searchQuery);
 
       // 2. Status Filter
       const matchStatus = statusFilter === "all" || app.status === statusFilter;
@@ -201,7 +215,7 @@ export default function AdminCareersPage() {
 
       return matchSearch && matchStatus && matchTime;
     });
-  }, [applications, search, statusFilter, timeFilter]);
+  }, [applications, search, statusFilter, timeFilter, now]);
 
   // Statistics
   const stats = useMemo(() => {
@@ -214,8 +228,9 @@ export default function AdminCareersPage() {
       Hired: 0
     };
     applications.forEach(app => {
-      if (counts[app.status] !== undefined) {
-        counts[app.status]++;
+      const status = app.status;
+      if (status in counts) {
+        counts[status as keyof typeof counts]++;
       }
     });
     return counts;
@@ -393,27 +408,36 @@ export default function AdminCareersPage() {
                         >
                           {copiedId === app.id ? <Check size={16} className="text-emerald-500" /> : <Copy size={16} />}
                         </button>
-                        <a
-                          href={app.resumeURL}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="w-9 h-9 rounded-xl bg-white border border-gray-100 flex items-center justify-center text-gray-400 hover:text-purple-600 hover:border-purple-600 transition-all shadow-sm"
-                          title="Download/Open Resume"
-                        >
-                          <Download size={16} />
-                        </a>
+                        {app.resumeURL ? (
+                          <a
+                            href={app.resumeURL}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="w-9 h-9 rounded-xl bg-white border border-gray-100 flex items-center justify-center text-gray-400 hover:text-purple-600 hover:border-purple-600 transition-all shadow-sm"
+                            title="Download/Open Resume"
+                          >
+                            <Download size={16} />
+                          </a>
+                        ) : (
+                          <div
+                            className="w-9 h-9 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-center text-gray-300 cursor-not-allowed"
+                            title={app.status === "Uploading Resume..." ? "Resume currently uploading..." : "Resume upload failed"}
+                          >
+                            <Download size={16} />
+                          </div>
+                        )}
                         <button
                           onClick={() => updateStatus(app.id, "Shortlisted")}
-                          disabled={app.status === "Shortlisted"}
-                          className="w-9 h-9 rounded-xl bg-white border border-gray-100 flex items-center justify-center text-gray-400 hover:text-emerald-600 hover:border-emerald-600 disabled:opacity-30 transition-all shadow-sm"
+                          disabled={!app.resumeURL || app.status === "Shortlisted"}
+                          className="w-9 h-9 rounded-xl bg-white border border-gray-100 flex items-center justify-center text-gray-400 hover:text-emerald-600 hover:border-emerald-600 disabled:opacity-30 disabled:hover:border-gray-100 disabled:hover:text-gray-400 transition-all shadow-sm"
                           title="Shortlist"
                         >
                           <CheckCircle size={16} className="text-emerald-500" />
                         </button>
                         <button
                           onClick={() => updateStatus(app.id, "Rejected")}
-                          disabled={app.status === "Rejected"}
-                          className="w-9 h-9 rounded-xl bg-white border border-gray-100 flex items-center justify-center text-gray-400 hover:text-red-600 hover:border-red-600 disabled:opacity-30 transition-all shadow-sm"
+                          disabled={!app.resumeURL || app.status === "Rejected"}
+                          className="w-9 h-9 rounded-xl bg-white border border-gray-100 flex items-center justify-center text-gray-400 hover:text-red-600 hover:border-red-600 disabled:opacity-30 disabled:hover:border-gray-100 disabled:hover:text-gray-400 transition-all shadow-sm"
                           title="Reject"
                         >
                           <Ban size={16} className="text-red-500" />
@@ -475,203 +499,223 @@ export default function AdminCareersPage() {
 
       {/* Details Drawer */}
       <AnimatePresence>
-        {selectedApp && (
-          <div className="fixed inset-0 z-100 flex justify-end">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setSelectedApp(null)}
-              className="fixed inset-0 bg-black/15 backdrop-blur-md"
-            />
-            <motion.div
-              initial={{ x: "100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: "100%" }}
-              transition={{ type: "spring", damping: 30, stiffness: 300 }}
-              className="relative w-full max-w-xl bg-white h-screen shadow-2xl flex flex-col p-8 md:p-10 border-l border-gray-100 z-10 overflow-y-auto"
-            >
-              {/* Header */}
-              <div className="flex items-center justify-between pb-6 border-b border-gray-50 mb-8">
-                <div>
-                  <span className={`px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-widest border ${statusColors[selectedApp.status]} mb-2 inline-block`}>
-                    {selectedApp.status}
-                  </span>
-                  <h3 className="text-2xl font-black text-gray-900">{selectedApp.fullName}</h3>
-                  <p className="text-xs text-gray-400 font-bold uppercase tracking-wider">{selectedApp.appId} • {selectedApp.position}</p>
+        {selectedApp && (() => {
+          const displayApp = applications.find(a => a.id === selectedApp.id) || selectedApp;
+          return (
+            <div className="fixed inset-0 z-100 flex justify-end">
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setSelectedApp(null)}
+                className="fixed inset-0 bg-black/15 backdrop-blur-md"
+              />
+              <motion.div
+                initial={{ x: "100%" }}
+                animate={{ x: 0 }}
+                exit={{ x: "100%" }}
+                transition={{ type: "spring", damping: 30, stiffness: 300 }}
+                className="relative w-full max-w-xl bg-white h-screen shadow-2xl flex flex-col p-8 md:p-10 border-l border-gray-100 z-10 overflow-y-auto"
+              >
+                {/* Header */}
+                <div className="flex items-center justify-between pb-6 border-b border-gray-50 mb-8">
+                  <div>
+                    <span className={`px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-widest border ${statusColors[displayApp.status]} mb-2 inline-block`}>
+                      {displayApp.status}
+                    </span>
+                    <h3 className="text-2xl font-black text-gray-900">{displayApp.fullName}</h3>
+                    <p className="text-xs text-gray-400 font-bold uppercase tracking-wider">{displayApp.appId} • {displayApp.position}</p>
+                  </div>
+                  <button
+                    onClick={() => setSelectedApp(null)}
+                    className="p-2 text-gray-400 hover:text-gray-900 bg-gray-50 hover:bg-gray-100 rounded-full transition-colors"
+                  >
+                    <X size={20} />
+                  </button>
                 </div>
-                <button
-                  onClick={() => setSelectedApp(null)}
-                  className="p-2 text-gray-400 hover:text-gray-900 bg-gray-50 hover:bg-gray-100 rounded-full transition-colors"
-                >
-                  <X size={20} />
-                </button>
-              </div>
 
-              {/* Status Update Actions */}
-              <div className="mb-8 p-4 bg-gray-50 rounded-2xl border border-gray-100">
-                <p className="text-[10px] font-black text-gray-400 uppercase tracking-wider mb-3">Update Applicant Status</p>
-                <div className="flex flex-wrap gap-2">
-                  {(["New", "Shortlisted", "Interview", "Hired", "Rejected"] as const).map(s => (
-                    <button
-                      key={s}
-                      onClick={() => updateStatus(selectedApp.id, s)}
-                      className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all border active:scale-95 ${
-                        selectedApp.status === s
-                          ? "bg-blue-600 border-blue-600 text-white shadow-sm"
-                          : "bg-white border-gray-100 text-gray-600 hover:bg-gray-50"
-                      }`}
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Candidate Info Grid */}
-              <div className="space-y-6 flex-1">
-                <div className="grid grid-cols-2 gap-6">
-                  <div>
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-gray-400">Phone Number</span>
-                    <a href={`tel:${selectedApp.phone}`} className="text-sm font-bold text-gray-900 flex items-center gap-1.5 hover:text-blue-600 transition-colors">
-                      <Phone size={14} />
-                      {selectedApp.phone}
-                    </a>
-                  </div>
-                  <div>
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-gray-400">Email Address</span>
-                    <a href={`mailto:${selectedApp.email}`} className="text-sm font-bold text-gray-900 flex items-center gap-1.5 hover:text-blue-600 transition-colors">
-                      <Mail size={14} />
-                      {selectedApp.email}
-                    </a>
-                  </div>
-                  <div>
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-gray-400">Experience</span>
-                    <p className="text-sm font-bold text-gray-900">{selectedApp.experience}</p>
-                  </div>
-                  <div>
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-gray-400">Highest Qualification</span>
-                    <p className="text-sm font-bold text-gray-900">{selectedApp.qualification}</p>
-                  </div>
-                  <div>
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-gray-400">Location</span>
-                    <p className="text-sm font-bold text-gray-900">{selectedApp.city}, {selectedApp.state}</p>
-                  </div>
-                  <div>
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-gray-400">Company / College</span>
-                    <p className="text-sm font-bold text-gray-900">{selectedApp.currentCompanyCollege || "N/A"}</p>
-                  </div>
-                  <div>
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-gray-400">Notice Period</span>
-                    <p className="text-sm font-bold text-gray-900">{selectedApp.noticePeriod || "N/A"}</p>
-                  </div>
-                  <div>
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-gray-400">Expected Salary</span>
-                    <p className="text-sm font-bold text-gray-900">{selectedApp.expectedSalary || "N/A"}</p>
+                {/* Status Update Actions */}
+                <div className="mb-8 p-4 bg-gray-50 rounded-2xl border border-gray-100">
+                  <p className="text-[10px] font-black text-gray-400 uppercase tracking-wider mb-3">Update Applicant Status</p>
+                  <div className="flex flex-wrap gap-2">
+                    {(["New", "Shortlisted", "Interview", "Hired", "Rejected"] as const).map(s => {
+                      const isActionDisabled = !displayApp.resumeURL || displayApp.status === "Uploading Resume..." || displayApp.status === "Resume Upload Failed";
+                      return (
+                        <button
+                          key={s}
+                          disabled={isActionDisabled}
+                          onClick={() => updateStatus(displayApp.id, s)}
+                          className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all border active:scale-95 ${
+                            displayApp.status === s
+                              ? "bg-blue-600 border-blue-600 text-white shadow-sm font-black"
+                              : "bg-white border-gray-100 text-gray-600 hover:bg-gray-50 disabled:opacity-30 disabled:hover:bg-white"
+                          }`}
+                        >
+                          {s}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
-                <div>
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-gray-400">Skills / Assets</span>
-                  <div className="flex flex-wrap gap-1.5 mt-2">
-                    {selectedApp.skills.split(",").map((sk, index) => (
-                      <span key={index} className="text-xs font-mono font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg bg-gray-50 border border-gray-100 text-gray-700">
-                        {sk.trim()}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Social Links */}
-                {(selectedApp.linkedin || selectedApp.portfolio) && (
-                  <div className="flex gap-4">
-                    {selectedApp.linkedin && (
-                      <a
-                        href={selectedApp.linkedin}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex-1 p-3 bg-gray-50 border border-gray-100 hover:border-blue-600/30 rounded-xl text-center text-xs font-bold text-gray-700 hover:text-blue-600 transition-all flex items-center justify-center gap-2"
-                      >
-                        LinkedIn
-                        <ExternalLink size={12} />
+                {/* Candidate Info Grid */}
+                <div className="space-y-6 flex-1">
+                  <div className="grid grid-cols-2 gap-6">
+                    <div>
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-gray-400">Phone Number</span>
+                      <a href={`tel:${displayApp.phone}`} className="text-sm font-bold text-gray-900 flex items-center gap-1.5 hover:text-blue-600 transition-colors">
+                        <Phone size={14} />
+                        {displayApp.phone}
                       </a>
-                    )}
-                    {selectedApp.portfolio && (
-                      <a
-                        href={selectedApp.portfolio}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex-1 p-3 bg-gray-50 border border-gray-100 hover:border-blue-600/30 rounded-xl text-center text-xs font-bold text-gray-700 hover:text-blue-600 transition-all flex items-center justify-center gap-2"
-                      >
-                        Portfolio
-                        <ExternalLink size={12} />
-                      </a>
-                    )}
-                  </div>
-                )}
-
-                <div>
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-gray-400 block mb-2">Cover Letter</span>
-                  <div className="p-4 bg-gray-50 rounded-2xl border border-gray-100 text-xs font-medium text-gray-700 leading-relaxed white-space: pre-wrap">
-                    {selectedApp.coverLetter}
-                  </div>
-                </div>
-
-                {/* --- PIPELINE ACTION LOG TIMELINE --- */}
-                <div className="p-4 bg-gray-50 border border-gray-100 rounded-2xl">
-                  <p className="text-[10px] font-mono uppercase tracking-wider text-gray-400 mb-4 flex items-center gap-1.5">
-                    <Clock size={12} />
-                    Application Timeline
-                  </p>
-                  <div className="space-y-4">
-                    <div className="flex items-start gap-3">
-                      <div className="w-5 h-5 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 shrink-0 mt-0.5">
-                        <span className="w-1.5 h-1.5 rounded-full bg-blue-600" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-bold text-gray-900">Application Received</p>
-                        <p className="text-[10px] text-gray-400 font-semibold">{new Date(selectedApp.createdAt).toLocaleString()}</p>
-                      </div>
                     </div>
+                    <div>
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-gray-400">Email Address</span>
+                      <a href={`mailto:${displayApp.email}`} className="text-sm font-bold text-gray-900 flex items-center gap-1.5 hover:text-blue-600 transition-colors">
+                        <Mail size={14} />
+                        {displayApp.email}
+                      </a>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-gray-400">Experience</span>
+                      <p className="text-sm font-bold text-gray-900">{displayApp.experience}</p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-gray-400">Highest Qualification</span>
+                      <p className="text-sm font-bold text-gray-900">{displayApp.qualification}</p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-gray-400">Location</span>
+                      <p className="text-sm font-bold text-gray-900">{displayApp.city}, {displayApp.state}</p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-gray-400">Company / College</span>
+                      <p className="text-sm font-bold text-gray-900">{displayApp.currentCompanyCollege || "N/A"}</p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-gray-400">Notice Period</span>
+                      <p className="text-sm font-bold text-gray-900">{displayApp.noticePeriod || "N/A"}</p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-gray-400">Expected Salary</span>
+                      <p className="text-sm font-bold text-gray-900">{displayApp.expectedSalary || "N/A"}</p>
+                    </div>
+                  </div>
 
-                    {selectedApp.updatedAt && (
+                  <div>
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-gray-400">Skills / Assets</span>
+                    <div className="flex flex-wrap gap-1.5 mt-2">
+                      {displayApp.skills.split(",").map((sk, index) => (
+                        <span key={index} className="text-xs font-mono font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg bg-gray-50 border border-gray-100 text-gray-700">
+                          {sk.trim()}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Social Links */}
+                  {(displayApp.linkedin || displayApp.portfolio) && (
+                    <div className="flex gap-4">
+                      {displayApp.linkedin && (
+                        <a
+                          href={displayApp.linkedin}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex-1 p-3 bg-gray-50 border border-gray-100 hover:border-blue-600/30 rounded-xl text-center text-xs font-bold text-gray-700 hover:text-blue-600 transition-all flex items-center justify-center gap-2"
+                        >
+                          LinkedIn
+                          <ExternalLink size={12} />
+                        </a>
+                      )}
+                      {displayApp.portfolio && (
+                        <a
+                          href={displayApp.portfolio}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex-1 p-3 bg-gray-50 border border-gray-100 hover:border-blue-600/30 rounded-xl text-center text-xs font-bold text-gray-700 hover:text-blue-600 transition-all flex items-center justify-center gap-2"
+                        >
+                          Portfolio
+                          <ExternalLink size={12} />
+                        </a>
+                      )}
+                    </div>
+                  )}
+
+                  <div>
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-gray-400 block mb-2">Cover Letter</span>
+                    <div className="p-4 bg-gray-50 rounded-2xl border border-gray-100 text-xs font-medium text-gray-700 leading-relaxed white-space: pre-wrap">
+                      {displayApp.coverLetter}
+                    </div>
+                  </div>
+
+                  {/* --- PIPELINE ACTION LOG TIMELINE --- */}
+                  <div className="p-4 bg-gray-50 border border-gray-100 rounded-2xl">
+                    <p className="text-[10px] font-mono uppercase tracking-wider text-gray-400 mb-4 flex items-center gap-1.5">
+                      <Clock size={12} />
+                      Application Timeline
+                    </p>
+                    <div className="space-y-4">
                       <div className="flex items-start gap-3">
-                        <div className="w-5 h-5 rounded-full bg-purple-100 flex items-center justify-center text-purple-600 shrink-0 mt-0.5">
-                          <ArrowRight size={12} />
+                        <div className="w-5 h-5 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 shrink-0 mt-0.5">
+                          <span className="w-1.5 h-1.5 rounded-full bg-blue-600" />
                         </div>
                         <div>
-                          <p className="text-xs font-bold text-gray-900">Status Updated to: {selectedApp.status}</p>
-                          <p className="text-[10px] text-gray-400 font-semibold">{new Date(selectedApp.updatedAt).toLocaleString()}</p>
+                          <p className="text-xs font-bold text-gray-900">Application Received</p>
+                          <p className="text-[10px] text-gray-400 font-semibold">{new Date(displayApp.createdAt).toLocaleString()}</p>
                         </div>
                       </div>
-                    )}
-                  </div>
-                </div>
 
-                <div className="pt-4 border-t border-gray-50">
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-gray-400 block mb-3">Resume Attachment</span>
-                  <a
-                    href={selectedApp.resumeURL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-between p-4 bg-purple-50/50 border border-purple-100 hover:bg-purple-50 rounded-2xl text-purple-700 transition-all group"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-purple-500/10 flex items-center justify-center">
-                        <FileText size={18} />
-                      </div>
-                      <div className="text-left">
-                        <p className="text-xs font-bold truncate max-w-xs">{selectedApp.resumeFileName}</p>
-                        <p className="text-[10px] font-mono text-purple-400 font-bold uppercase tracking-wider">Download / Print PDF</p>
+                      {displayApp.updatedAt && (
+                        <div className="flex items-start gap-3">
+                          <div className="w-5 h-5 rounded-full bg-purple-100 flex items-center justify-center text-purple-600 shrink-0 mt-0.5">
+                            <ArrowRight size={12} />
+                          </div>
+                          <div>
+                            <p className="text-xs font-bold text-gray-900">Status Updated to: {displayApp.status}</p>
+                            <p className="text-[10px] text-gray-400 font-semibold">{new Date(displayApp.updatedAt).toLocaleString()}</p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Resume Attachment Link */}
+                  {displayApp.resumeURL ? (
+                    <div className="pt-4 border-t border-gray-50">
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-gray-400 block mb-3">Resume Attachment</span>
+                      <a
+                        href={displayApp.resumeURL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-between p-4 bg-purple-50/50 border border-purple-100 hover:bg-purple-50 rounded-2xl text-purple-700 transition-all group"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-xl bg-purple-500/10 flex items-center justify-center">
+                            <FileText size={18} />
+                          </div>
+                          <div className="text-left">
+                            <p className="text-xs font-bold truncate max-w-xs">{displayApp.resumeFileName}</p>
+                            <p className="text-[10px] font-mono text-purple-400 font-bold uppercase tracking-wider">Download / Print PDF</p>
+                          </div>
+                        </div>
+                        <Download size={18} className="group-hover:translate-y-0.5 transition-transform" />
+                      </a>
+                    </div>
+                  ) : (
+                    <div className="pt-4 border-t border-gray-50">
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-gray-400 block mb-3">Resume Attachment</span>
+                      <div className="p-4 bg-gray-50 border border-gray-100 text-gray-400 rounded-2xl text-xs font-bold flex items-center gap-2">
+                        <Clock size={16} />
+                        {displayApp.status === "Uploading Resume..." 
+                          ? "Resume file is currently uploading in the background..." 
+                          : "Resume file upload failed. Waiting for candidate to retry."}
                       </div>
                     </div>
-                    <Download size={18} className="group-hover:translate-y-0.5 transition-transform" />
-                  </a>
+                  )}
                 </div>
-              </div>
-            </motion.div>
-          </div>
-        )}
+              </motion.div>
+            </div>
+          );
+        })()}
       </AnimatePresence>
     </div>
   );

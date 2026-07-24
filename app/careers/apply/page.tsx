@@ -25,6 +25,7 @@ export default function ApplyPage() {
   const [generatedAppId, setGeneratedAppId] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isDragActive, setIsDragActive] = useState(false);
+  const [isUploadFailed, setIsUploadFailed] = useState(false);
 
   // Form Fields
   const [fullName, setFullName] = useState("");
@@ -117,9 +118,85 @@ export default function ApplyPage() {
     setUploadProgress(0);
   };
 
+  const startResumeUpload = async (appId: string, fileToUpload: File) => {
+    setIsUploading(true);
+    setIsUploadFailed(false);
+    setError(null);
+    setUploadProgress(0);
+
+    try {
+      const cleanFileName = `${Date.now()}_${fileToUpload.name.replace(/[^a-zA-Z0-9.]/g, "_")}`;
+      const storageRef = ref(storage, `career-resumes/${appId}/${cleanFileName}`);
+      const uploadTask = uploadBytesResumable(storageRef, fileToUpload);
+
+      uploadTask.on(
+        "state_changed",
+        (snapshot) => {
+          const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+          setUploadProgress(Math.round(progress));
+        },
+        async (uploadError) => {
+          console.error("Storage upload error:", uploadError);
+          setIsUploading(false);
+          setIsUploadFailed(true);
+          setError("Resume upload failed. Click 'Retry Upload' to try again.");
+
+          // Update status in Firestore to Resume Upload Failed in background
+          try {
+            await fetch("/api/careers", {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ appId, status: "Resume Upload Failed" }),
+            });
+          } catch (patchErr) {
+            console.error("Failed to notify server of upload failure:", patchErr);
+          }
+        },
+        async () => {
+          try {
+            const resumeURL = await getDownloadURL(uploadTask.snapshot.ref);
+            
+            // Finalize application with PATCH method
+            const res = await fetch("/api/careers", {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                appId,
+                status: "New",
+                resumeURL,
+                resumeFileName: fileToUpload.name,
+              }),
+            });
+
+            const patchData = await res.json();
+            setIsUploading(false);
+
+            if (res.ok && patchData.success) {
+              setIsSuccess(true);
+            } else {
+              setIsUploadFailed(true);
+              setError(patchData.error || "Failed to link uploaded resume. Please try again.");
+            }
+          } catch (linkError: unknown) {
+            console.error("Error finalizing application:", linkError);
+            setIsUploading(false);
+            setIsUploadFailed(true);
+            setError("Failed to finalize application. Please try again.");
+          }
+        }
+      );
+    } catch (uploadInitError: unknown) {
+      console.error("Upload initiation failed:", uploadInitError);
+      setIsUploading(false);
+      setIsUploadFailed(true);
+      setError("An error occurred during resume upload initialization.");
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setIsUploadFailed(false);
 
     if (!file) {
       setError("Please upload your resume.");
@@ -136,73 +213,50 @@ export default function ApplyPage() {
       : skillInput.trim();
 
     try {
-      setIsUploading(true);
+      setIsSubmitting(true);
 
-      const cleanFileName = `${Date.now()}_${file.name.replace(/[^a-zA-Z0-9.]/g, "_")}`;
-      const storageRef = ref(storage, `career-resumes/${cleanFileName}`);
-      const uploadTask = uploadBytesResumable(storageRef, file);
+      const payload = {
+        fullName,
+        email,
+        phone,
+        city,
+        state,
+        position,
+        experience,
+        qualification,
+        currentCompanyCollege,
+        noticePeriod,
+        expectedSalary,
+        skills: finalSkills,
+        coverLetter,
+        linkedin,
+        portfolio,
+      };
 
-      uploadTask.on(
-        "state_changed",
-        (snapshot) => {
-          const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-          setUploadProgress(Math.round(progress));
-        },
-        (uploadError) => {
-          console.error("Storage upload error:", uploadError);
-          setError("Failed to upload resume. Please try again.");
-          setIsUploading(false);
-        },
-        async () => {
-          const resumeURL = await getDownloadURL(uploadTask.snapshot.ref);
-          setIsUploading(false);
-          setIsSubmitting(true);
+      const res = await fetch("/api/careers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
 
-          const payload = {
-            fullName,
-            email,
-            phone,
-            city,
-            state,
-            position,
-            experience,
-            qualification,
-            currentCompanyCollege,
-            noticePeriod,
-            expectedSalary,
-            skills: finalSkills,
-            coverLetter,
-            linkedin,
-            portfolio,
-            resumeURL,
-            resumeFileName: file.name,
-          };
+      const responseData = await res.json();
+      setIsSubmitting(false);
 
-          const res = await fetch("/api/careers", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-          });
-
-          const responseData = await res.json();
-          setIsSubmitting(false);
-
-          if (res.ok && responseData.success) {
-            setGeneratedAppId(responseData.appId);
-            setIsSuccess(true);
-          } else {
-            setError(responseData.error || "Submission failed. Please try again.");
-          }
-        }
-      );
+      if (res.ok && responseData.success) {
+        setGeneratedAppId(responseData.appId);
+        startResumeUpload(responseData.appId, file);
+      } else {
+        setError(responseData.error || "Submission failed. Please try again.");
+      }
 
     } catch (err: unknown) {
       console.error("Submission crash:", err);
       setError("An unexpected error occurred. Please try again.");
-      setIsUploading(false);
       setIsSubmitting(false);
     }
   };
+
+  const isFormLocked = !!generatedAppId || isSubmitting || isUploading;
 
   return (
     <PageTransition>
@@ -542,6 +596,25 @@ export default function ApplyPage() {
                   </div>
                 )}
 
+                {/* Upload failure retry block */}
+                {isUploadFailed && (
+                  <div className="p-5 bg-red-50/50 border border-red-100 rounded-2xl space-y-4">
+                    <div className="text-xs font-bold text-red-600 flex flex-col gap-1">
+                      <span className="text-sm font-black uppercase tracking-wider block">⚠️ Upload Failure</span>
+                      <span className="font-normal text-red-500">Your application profile has been recorded in the database, but we encountered an error uploading your resume. Please try uploading it again.</span>
+                    </div>
+                    <div className="flex gap-3">
+                      <button
+                        type="button"
+                        onClick={() => startResumeUpload(generatedAppId, file!)}
+                        className="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-black uppercase tracking-widest transition-all shadow-sm active:scale-98 cursor-pointer"
+                      >
+                        Retry Resume Upload
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {/* Submit buttons */}
                 <div className="flex items-center justify-end gap-4 pt-4 border-t border-black/5">
                   <Link
@@ -552,11 +625,11 @@ export default function ApplyPage() {
                   </Link>
                   <button
                     type="submit"
-                    disabled={isUploading || isSubmitting}
+                    disabled={isFormLocked || isUploadFailed}
                     className="group glass-btn-primary px-8 py-3.5 rounded-xl text-xs font-bold shadow-sm h-auto justify-center whitespace-nowrap inline-flex items-center gap-1.5"
                   >
-                    {isUploading || isSubmitting ? "Processing..." : "Submit Application"}
-                    {!isUploading && !isSubmitting && (
+                    {isSubmitting ? "Transmitting..." : isUploading ? "Uploading..." : "Submit Application"}
+                    {!isFormLocked && !isUploadFailed && (
                       <ArrowRight size={14} className="transition-transform group-hover:translate-x-0.5" />
                     )}
                   </button>
