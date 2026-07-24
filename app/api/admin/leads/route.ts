@@ -16,6 +16,9 @@ export async function GET() {
   }
 
   try {
+    if (!db) {
+      throw new Error("Firestore database failed to initialize.");
+    }
     const snapshot = await db.collection("leads").orderBy("createdAt", "desc").get();
     const leads = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
     return NextResponse.json(leads);
@@ -33,6 +36,9 @@ export async function PATCH(req: Request) {
     const { id, ...updates } = await req.json();
     if (!id) return NextResponse.json({ error: "Missing ID" }, { status: 400 });
 
+    if (!db) {
+      throw new Error("Firestore database failed to initialize.");
+    }
     await db.collection("leads").doc(id).update({
       ...updates,
       updatedAt: Date.now(),

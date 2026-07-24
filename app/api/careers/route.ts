@@ -37,6 +37,10 @@ export async function POST(req: Request) {
     }
 
     // 2. Duplicate Application Check
+    if (!db) {
+      throw new Error("Firestore database failed to initialize.");
+    }
+    console.log("📡 Collection name: careerApplications. Running duplicate application check...");
     const duplicateQuery = await db.collection("careerApplications")
       .where("email", "==", data.email)
       .where("position", "==", data.position)
@@ -50,6 +54,10 @@ export async function POST(req: Request) {
     }
 
     // 3. Sequential ID Generation via Transaction
+    if (!db) {
+      throw new Error("Firestore database failed to initialize.");
+    }
+    console.log("📡 Document creation step: Fetching counter for careerApplications...");
     const counterRef = db.collection("counters").doc("careerApplications");
     let nextIdVal = 1;
     const currentYear = new Date().getFullYear();
@@ -90,8 +98,13 @@ export async function POST(req: Request) {
       createdAt: Date.now(),
     };
 
+    if (!db) {
+      throw new Error("Firestore database failed to initialize.");
+    }
+    console.log(`📡 Document creation step: Committing applicant document ${appId} to collection: careerApplications`);
     // Save to Firestore
     await db.collection("careerApplications").doc(appId).set(application);
+    console.log("✅ Document creation step complete.");
 
     return NextResponse.json({
       success: true,
@@ -101,7 +114,7 @@ export async function POST(req: Request) {
 
   } catch (error: unknown) {
     const errMsg = error instanceof Error ? error.message : "Unknown error";
-    console.error("Career application API failure:", error);
+    console.error("❌ Career application API failure:", error);
     return NextResponse.json({ error: "Internal Server Error", details: errMsg }, { status: 500 });
   }
 }
@@ -118,6 +131,10 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: "Missing status parameter" }, { status: 400 });
     }
 
+    if (!db) {
+      throw new Error("Firestore database failed to initialize.");
+    }
+    console.log(`📡 Document update step: Locating document ${appId} in collection: careerApplications`);
     const docRef = db.collection("careerApplications").doc(appId);
     const docSnap = await docRef.get();
 
@@ -139,7 +156,12 @@ export async function PATCH(req: Request) {
       updates.uploadedAt = Date.now();
     }
 
+    if (!db) {
+      throw new Error("Firestore database failed to initialize.");
+    }
+    console.log(`📡 Document update step: Updating document ${appId} in collection: careerApplications`);
     await docRef.update(updates);
+    console.log("✅ Document update step complete.");
 
     // If status is "New", trigger notifications
     if (status === "New") {

@@ -18,6 +18,9 @@ export async function GET() {
   }
 
   try {
+    if (!db) {
+      throw new Error("Firestore database failed to initialize.");
+    }
     const snapshot = await db.collection("careerApplications").orderBy("createdAt", "desc").get();
     const applications = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
     return NextResponse.json(applications);
@@ -36,6 +39,9 @@ export async function PATCH(req: Request) {
     const { id, action, ...data } = await req.json();
     if (!id) return NextResponse.json({ error: "Missing ID" }, { status: 400 });
 
+    if (!db) {
+      throw new Error("Firestore database failed to initialize.");
+    }
     const docRef = db.collection("careerApplications").doc(id);
 
     if (action === "toggle_star") {
@@ -129,6 +135,9 @@ export async function DELETE(req: Request) {
     const id = searchParams.get("id");
     if (!id) return NextResponse.json({ error: "Missing ID parameter" }, { status: 400 });
 
+    if (!db) {
+      throw new Error("Firestore database failed to initialize.");
+    }
     await db.collection("careerApplications").doc(id).delete();
 
     return NextResponse.json({ success: true });
