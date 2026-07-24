@@ -3,6 +3,7 @@ import AboutPreview from "./components/AboutPreview";
 import RecentProjects from "./components/RecentProjects";
 import TeamPreview from "./components/TeamPreview";
 import HiringBanner from "./components/HiringBanner";
+import FAQ from "./components/FAQ";
 import CTASection from "./components/CTASection";
 import ScrollToTop from "./components/ScrollToTop";
 import PageTransition from "./components/PageTransition";
@@ -16,6 +17,7 @@ export default function Home() {
         <RecentProjects />
         <TeamPreview />
         <HiringBanner />
+        <FAQ />
         <CTASection />
         <ScrollToTop />
       </main>

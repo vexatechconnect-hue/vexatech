@@ -46,11 +46,10 @@ export function HeroContent() {
         initial={{ opacity: 0, y: 15 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-        className="system-tag mb-8 shadow-sm bg-white/50 backdrop-blur"
+        className="liquid-glass-badge mb-8 shadow-sm"
       >
-        <span className="status-dot" />
-        <Terminal size={12} className="text-brand-accent" />
-        <span>SYS // 01 // DIGITAL ARCHITECTURE</span>
+        <span className="text-brand-accent animate-pulse font-bold text-xs select-none">✦</span>
+        <span>BUILDING SMART SOLUTIONS</span>
       </motion.div>
 
       {/* Main Headline */}

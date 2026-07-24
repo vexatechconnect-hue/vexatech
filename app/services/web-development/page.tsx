@@ -4,8 +4,23 @@ import Link from "next/link";
 import { ArrowLeft, Code2, CheckCircle2, Zap, Shield, Globe, ArrowRight } from "lucide-react";
 
 export const metadata = {
-  title: "Web Development | VEXA TECH",
-  description: "High-performance, scalable, and SEO-optimized digital ecosystems.",
+  title: "Enterprise Web Development | Next.js & React | VEXA TECH",
+  description: "We architect high-performance, custom-engineered Next.js websites and web applications optimized for speed, security, and next-gen SEO.",
+  alternates: {
+    canonical: "/services/web-development",
+  },
+  openGraph: {
+    title: "Enterprise Web Development | Next.js & React | VEXA TECH",
+    description: "We architect high-performance, custom-engineered Next.js websites and web applications optimized for speed, security, and next-gen SEO.",
+    url: "https://www.vexatech.in/services/web-development",
+    images: [{ url: "/og-image.png", width: 1200, height: 630 }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Enterprise Web Development | Next.js & React | VEXA TECH",
+    description: "We architect high-performance, custom-engineered Next.js websites and web applications optimized for speed, security, and next-gen SEO.",
+    images: ["/og-image.png"],
+  },
 };
 
 const features = [

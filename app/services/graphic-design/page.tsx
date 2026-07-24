@@ -4,8 +4,23 @@ import Link from "next/link";
 import { ArrowLeft, Palette, CheckCircle2, Layers, PenTool, Brush, ArrowRight } from "lucide-react";
 
 export const metadata = {
-  title: "Graphic Design | VEXA TECH",
-  description: "Impactful visual identities that define brand authority.",
+  title: "Professional Graphic Design & Brand Identity | VEXA TECH",
+  description: "Impactful brand identity design, logo design, visual systems, and creative marketing assets engineered to build trust and brand authority.",
+  alternates: {
+    canonical: "/services/graphic-design",
+  },
+  openGraph: {
+    title: "Professional Graphic Design & Brand Identity | VEXA TECH",
+    description: "Impactful brand identity design, logo design, visual systems, and creative marketing assets engineered to build trust and brand authority.",
+    url: "https://www.vexatech.in/services/graphic-design",
+    images: [{ url: "/og-image.png", width: 1200, height: 630 }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Professional Graphic Design & Brand Identity | VEXA TECH",
+    description: "Professional Graphic Design & Brand Identity | VEXA TECH",
+    images: ["/og-image.png"],
+  },
 };
 
 const features = [

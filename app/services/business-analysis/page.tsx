@@ -4,8 +4,23 @@ import Link from "next/link";
 import { ArrowLeft, LineChart, CheckCircle2, TrendingUp, Lightbulb, PieChart, ArrowRight } from "lucide-react";
 
 export const metadata = {
-  title: "Business Analysis | VEXA TECH",
-  description: "Strategic insights that optimize operations and maximize value.",
+  title: "Business Analysis & Strategic Consulting | VEXA TECH",
+  description: "Strategic insights, market research, process optimization, and data analytics built to streamline enterprise operations and maximize ROI.",
+  alternates: {
+    canonical: "/services/business-analysis",
+  },
+  openGraph: {
+    title: "Business Analysis & Strategic Consulting | VEXA TECH",
+    description: "Strategic insights, market research, process optimization, and data analytics built to streamline enterprise operations and maximize ROI.",
+    url: "https://www.vexatech.in/services/business-analysis",
+    images: [{ url: "/og-image.png", width: 1200, height: 630 }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Business Analysis & Strategic Consulting | VEXA TECH",
+    description: "Strategic insights, market research, process optimization, and data analytics built to streamline enterprise operations and maximize ROI.",
+    images: ["/og-image.png"],
+  },
 };
 
 const features = [

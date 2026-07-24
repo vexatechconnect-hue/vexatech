@@ -25,8 +25,23 @@ const Figma = ({ className, size = 24, strokeWidth = 2 }: { className?: string; 
 );
 
 export const metadata = {
-  title: "UI / UX Design | VEXA TECH",
-  description: "Strategic, user-centric design that converts and captivates.",
+  title: "Premium UI/UX Design & Branding Services | VEXA TECH",
+  description: "Strategic, user-centric interface designs and brand experiences designed to convert, captivate, and scale your business.",
+  alternates: {
+    canonical: "/services/ui-ux-design",
+  },
+  openGraph: {
+    title: "Premium UI/UX Design & Branding Services | VEXA TECH",
+    description: "Strategic, user-centric interface designs and brand experiences designed to convert, captivate, and scale your business.",
+    url: "https://www.vexatech.in/services/ui-ux-design",
+    images: [{ url: "/og-image.png", width: 1200, height: 630 }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Premium UI/UX Design & Branding Services | VEXA TECH",
+    description: "Strategic, user-centric interface designs and brand experiences designed to convert, captivate, and scale your business.",
+    images: ["/og-image.png"],
+  },
 };
 
 const features = [

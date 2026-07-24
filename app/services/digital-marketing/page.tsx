@@ -4,8 +4,23 @@ import Link from "next/link";
 import { ArrowLeft, Rocket, CheckCircle2, BarChart3, Target, Share2, ArrowRight } from "lucide-react";
 
 export const metadata = {
-  title: "Digital Marketing | VEXA TECH",
-  description: "Data-driven marketing strategies that accelerate brand growth.",
+  title: "Growth Digital Marketing & Performance SEO | VEXA TECH",
+  description: "Data-driven growth strategies, technical SEO, precision performance marketing, and analytics built to scale enterprise brands.",
+  alternates: {
+    canonical: "/services/digital-marketing",
+  },
+  openGraph: {
+    title: "Growth Digital Marketing & Performance SEO | VEXA TECH",
+    description: "Data-driven growth strategies, technical SEO, precision performance marketing, and analytics built to scale enterprise brands.",
+    url: "https://www.vexatech.in/services/digital-marketing",
+    images: [{ url: "/og-image.png", width: 1200, height: 630 }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Growth Digital Marketing & Performance SEO | VEXA TECH",
+    description: "Data-driven growth strategies, technical SEO, precision performance marketing, and analytics built to scale enterprise brands.",
+    images: ["/og-image.png"],
+  },
 };
 
 const features = [
