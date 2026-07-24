@@ -22,11 +22,12 @@ import {
   FileSpreadsheet,
   Copy,
   Clock,
-  ArrowRight
+  ArrowRight,
+  Star
 } from "lucide-react";
-import PageHeader from "@/app/components/admin/PageHeader";
 import { db } from "@/app/lib/firebase";
 import { collection, query, orderBy, onSnapshot } from "firebase/firestore";
+import Link from "next/link";
 
 interface CareerApplication {
   id: string;
@@ -48,15 +49,22 @@ interface CareerApplication {
   portfolio?: string;
   resumeURL: string;
   resumeFileName: string;
-  status: "New" | "Shortlisted" | "Interview" | "Rejected" | "Hired" | "Uploading Resume..." | "Resume Upload Failed";
+  status: "New" | "Screening" | "Technical" | "HR" | "Offer" | "Hired" | "Rejected" | "Uploading Resume..." | "Resume Upload Failed" | "Shortlisted" | "Interview";
   createdAt: number;
   updatedAt?: number;
+  starred?: boolean;
+  notes?: Array<{ id: string; author: string; text: string; createdAt: number }>;
+  emailLogs?: Array<{ id: string; type: string; subject: string; body: string; sentAt: number; sender: string }>;
 }
 
 const statusColors = {
   New: "text-blue-600 bg-blue-50 border-blue-100",
   Shortlisted: "text-purple-600 bg-purple-50 border-purple-100",
+  Screening: "text-cyan-600 bg-cyan-50 border-cyan-100",
   Interview: "text-amber-600 bg-amber-50 border-amber-100",
+  Technical: "text-indigo-600 bg-indigo-50 border-indigo-100",
+  HR: "text-purple-600 bg-purple-50 border-purple-100",
+  Offer: "text-amber-600 bg-amber-50 border-amber-100",
   Hired: "text-emerald-600 bg-emerald-50 border-emerald-100",
   Rejected: "text-red-600 bg-red-50 border-red-100",
   "Uploading Resume...": "text-sky-600 bg-sky-50 border-sky-100 animate-pulse",
@@ -74,6 +82,37 @@ export default function AdminCareersPage() {
   const [now] = useState(() => Date.now());
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const itemsPerPage = 8;
+
+  // ATS States
+  const [mockRole, setMockRole] = useState<"Admin" | "HR Manager" | "Recruiter">(() => {
+    if (typeof window !== "undefined") {
+      return (localStorage.getItem("vtx_mock_role") as "Admin" | "HR Manager" | "Recruiter" | null) || "Admin";
+    }
+    return "Admin";
+  });
+  const [starredFilter, setStarredFilter] = useState(false);
+  const [sortBy, setSortBy] = useState<"newest" | "oldest" | "experience" | "salary">("newest");
+
+  // Sync role to localStorage
+  const handleRoleChange = (role: "Admin" | "HR Manager" | "Recruiter") => {
+    setMockRole(role);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("vtx_mock_role", role);
+    }
+  };
+
+  const toggleStar = async (id: string, currentStarred: boolean) => {
+    try {
+      await fetch("/api/admin/careers", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, action: "toggle_star", starred: !currentStarred }),
+      });
+      // State automatically updates via Firestore onSnapshot
+    } catch (error) {
+      console.error("Failed to toggle star:", error);
+    }
+  };
 
   // Real-time synchronization using onSnapshot
   useEffect(() => {
@@ -104,6 +143,11 @@ export default function AdminCareersPage() {
   }, []);
 
   const updateStatus = async (id: string, newStatus: CareerApplication["status"]) => {
+    if (mockRole === "Recruiter" && (newStatus === "Hired" || newStatus === "Rejected")) {
+      alert("Permission Denied: Recruiters cannot change status to Hired or Rejected.");
+      return;
+    }
+
     try {
       const res = await fetch("/api/admin/careers", {
         method: "PATCH",
@@ -124,6 +168,11 @@ export default function AdminCareersPage() {
   };
 
   const deleteApplication = async (id: string) => {
+    if (mockRole !== "Admin") {
+      alert("Permission Denied: Only Admins can permanently delete application records.");
+      return;
+    }
+
     if (!window.confirm("Are you sure you want to permanently delete this application? This action is irreversible.")) return;
     try {
       const res = await fetch(`/api/admin/careers?id=${id}`, {
@@ -191,14 +240,14 @@ export default function AdminCareersPage() {
   const filteredApplications = useMemo(() => {
     const oneDay = 24 * 60 * 60 * 1000;
 
-    return applications.filter(app => {
-      // 1. Search Query (Name, Email, Phone, College)
+    const filtered = applications.filter(app => {
+      // 1. Search Query (Name, Email, Skills, Position)
       const searchQuery = search.toLowerCase();
       const matchSearch =
         app.fullName.toLowerCase().includes(searchQuery) ||
         app.email.toLowerCase().includes(searchQuery) ||
-        app.phone.includes(searchQuery) ||
-        (app.currentCompanyCollege || "").toLowerCase().includes(searchQuery);
+        app.skills.toLowerCase().includes(searchQuery) ||
+        app.position.toLowerCase().includes(searchQuery);
 
       // 2. Status Filter
       const matchStatus = statusFilter === "all" || app.status === statusFilter;
@@ -213,19 +262,49 @@ export default function AdminCareersPage() {
         matchTime = now - app.createdAt < oneDay * 30;
       }
 
-      return matchSearch && matchStatus && matchTime;
+      // 4. Starred / Bookmark Filter
+      const matchStarred = !starredFilter || !!app.starred;
+
+      return matchSearch && matchStatus && matchTime && matchStarred;
     });
-  }, [applications, search, statusFilter, timeFilter, now]);
+
+    // 5. Sorting
+    return filtered.sort((a, b) => {
+      if (sortBy === "newest") return b.createdAt - a.createdAt;
+      if (sortBy === "oldest") return a.createdAt - b.createdAt;
+      if (sortBy === "experience") {
+        const getExpVal = (exp: string) => {
+          const match = exp.match(/(\d+)/);
+          return match ? parseInt(match[0], 10) : 0;
+        };
+        return getExpVal(b.experience) - getExpVal(a.experience);
+      }
+      if (sortBy === "salary") {
+        const getSalVal = (sal: string) => {
+          const match = sal.match(/(\d+)/);
+          return match ? parseInt(match[0], 10) : 0;
+        };
+        return getSalVal(a.expectedSalary || "") - getSalVal(b.expectedSalary || "");
+      }
+      return 0;
+    });
+  }, [applications, search, statusFilter, timeFilter, now, starredFilter, sortBy]);
 
   // Statistics
   const stats = useMemo(() => {
     const counts = {
       total: applications.length,
       New: 0,
-      Shortlisted: 0,
-      Interview: 0,
+      Screening: 0,
+      Technical: 0,
+      HR: 0,
+      Offer: 0,
+      Hired: 0,
       Rejected: 0,
-      Hired: 0
+      Shortlisted: 0, // compatibility
+      Interview: 0, // compatibility
+      "Uploading Resume...": 0,
+      "Resume Upload Failed": 0,
     };
     applications.forEach(app => {
       const status = app.status;
@@ -233,7 +312,11 @@ export default function AdminCareersPage() {
         counts[status as keyof typeof counts]++;
       }
     });
-    return counts;
+    return {
+      ...counts,
+      activePipeline: counts.Screening + counts.Technical + counts.HR + counts.Offer + counts.Shortlisted + counts.Interview,
+      conversionRate: counts.total > 0 ? Math.round((counts.Hired / counts.total) * 100) : 0,
+    };
   }, [applications]);
 
   const totalPages = Math.ceil(filteredApplications.length / itemsPerPage);
@@ -252,35 +335,119 @@ export default function AdminCareersPage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader
-        title="Career Applications"
-        description="Review job applications, download resumes, and manage applicant status pipeline."
-      />
+      {/* ATS Header & Mock Role Switcher */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-gray-100">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Applicant Tracking System (ATS)</h1>
+          <p className="text-gray-500 mt-1 font-medium">Review candidates, manage pipeline stages, view resumes, and coordinate hiring.</p>
+        </div>
+        <div className="flex items-center gap-3 self-start md:self-auto bg-white border border-gray-100 px-4 py-2.5 rounded-2xl shadow-xs">
+          <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">Mock Access Role:</span>
+          <select
+            value={mockRole}
+            onChange={(e) => handleRoleChange(e.target.value as "Admin" | "HR Manager" | "Recruiter")}
+            className="bg-transparent border-none text-xs font-black outline-none cursor-pointer text-blue-600 hover:text-blue-700"
+          >
+            <option value="Admin">Admin (Full Control)</option>
+            <option value="HR Manager">HR Manager (No Delete)</option>
+            <option value="Recruiter">Recruiter (Read & Notes Only)</option>
+          </select>
+        </div>
+      </div>
 
-      {/* --- DASHBOARD STATISTICS BOARDS --- */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-        {[
-          { label: "Applications", val: stats.total, color: "text-gray-900 bg-gray-50 border-gray-100" },
-          { label: "New", val: stats.New, color: "text-blue-700 bg-blue-50/50 border-blue-100" },
-          { label: "Shortlisted", val: stats.Shortlisted, color: "text-purple-700 bg-purple-50/50 border-purple-100" },
-          { label: "Interview", val: stats.Interview, color: "text-amber-700 bg-amber-50/50 border-amber-100" },
-          { label: "Hired", val: stats.Hired, color: "text-emerald-700 bg-emerald-50/50 border-emerald-100" },
-          { label: "Rejected", val: stats.Rejected, color: "text-red-700 bg-red-50/50 border-red-100" },
-        ].map((st, i) => (
-          <div key={i} className={`p-5 rounded-2xl border flex flex-col items-center justify-center text-center shadow-xs ${st.color}`}>
-            <span className="text-[10px] font-black uppercase tracking-widest opacity-60 mb-2">{st.label}</span>
-            <span className="text-3xl font-black">{st.val}</span>
+      {/* Analytics Dashboard */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Stat Cards Grid */}
+        <div className="lg:col-span-1 grid grid-cols-2 gap-4">
+          {[
+            { label: "Total Applications", val: stats.total, sub: "All time received", color: "border-gray-100 text-gray-900 bg-white" },
+            { label: "Active Pipeline", val: stats.activePipeline, sub: "In screening/interview", color: "border-blue-100 text-blue-700 bg-blue-50/20" },
+            { label: "Hired Candidates", val: stats.Hired, sub: "Contract signed", color: "border-emerald-100 text-emerald-700 bg-emerald-50/20" },
+            { label: "Conversion Rate", val: `${stats.conversionRate}%`, sub: "Hired ratio", color: "border-purple-100 text-purple-700 bg-purple-50/20" },
+          ].map((st, i) => (
+            <div key={i} className={`p-6 rounded-3xl border flex flex-col justify-between shadow-xs ${st.color}`}>
+              <span className="text-[10px] font-black uppercase tracking-widest opacity-60">{st.label}</span>
+              <div className="mt-4">
+                <span className="text-3xl font-black tracking-tight">{st.val}</span>
+                <span className="text-[10px] block text-gray-400 font-semibold mt-1">{st.sub}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Position Distribution CSS Bar Chart */}
+        <div className="bg-white border border-gray-100 p-6 rounded-3xl shadow-xs flex flex-col justify-between">
+          <div>
+            <h4 className="text-xs font-black uppercase tracking-widest text-gray-400 mb-1">Applications by Position</h4>
+            <p className="text-[10px] text-gray-400 font-semibold mb-4">Pipeline distribution across roles</p>
           </div>
-        ))}
+          <div className="space-y-3">
+            {Object.entries(
+              applications.reduce((acc, app) => {
+                acc[app.position] = (acc[app.position] || 0) + 1;
+                return acc;
+              }, {} as Record<string, number>)
+            ).slice(0, 4).map(([pos, count]) => {
+              const pct = stats.total > 0 ? Math.round((count / stats.total) * 100) : 0;
+              return (
+                <div key={pos} className="space-y-1">
+                  <div className="flex justify-between text-xs font-bold text-gray-700">
+                    <span className="truncate max-w-40">{pos}</span>
+                    <span>{count} ({pct}%)</span>
+                  </div>
+                  <div className="w-full h-2 bg-gray-50 border border-gray-100/50 rounded-full overflow-hidden">
+                    <div className="h-full bg-blue-600 rounded-full transition-all duration-500" style={{ width: `${pct}%` }} />
+                  </div>
+                </div>
+              );
+            })}
+            {Object.keys(applications.reduce((acc, app) => {
+              acc[app.position] = (acc[app.position] || 0) + 1;
+              return acc;
+            }, {} as Record<string, number>)).length === 0 && (
+              <p className="text-xs text-gray-400 italic text-center py-6">No applications recorded yet</p>
+            )}
+          </div>
+        </div>
+
+        {/* Stage Progress CSS Chart */}
+        <div className="bg-white border border-gray-100 p-6 rounded-3xl shadow-xs flex flex-col justify-between">
+          <div>
+            <h4 className="text-xs font-black uppercase tracking-widest text-gray-400 mb-1">Pipeline Stages breakdown</h4>
+            <p className="text-[10px] text-gray-400 font-semibold mb-4">Recruitment funnel status ratio</p>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            {[
+              { name: "New", count: stats.New, color: "bg-blue-500" },
+              { name: "Screening", count: stats.Screening + stats.Shortlisted, color: "bg-cyan-500" },
+              { name: "Technical/HR", count: stats.Technical + stats.HR + stats.Interview, color: "bg-indigo-500" },
+              { name: "Offers Out", count: stats.Offer, color: "bg-amber-500" },
+            ].map(stage => {
+              const pct = stats.total > 0 ? Math.round((stage.count / stats.total) * 100) : 0;
+              return (
+                <div key={stage.name} className="p-3 bg-gray-50/50 border border-gray-100/50 rounded-2xl flex flex-col justify-between">
+                  <div className="flex items-center gap-1.5">
+                    <span className={`w-2 h-2 rounded-full ${stage.color}`} />
+                    <span className="text-[10px] font-bold text-gray-500 truncate">{stage.name}</span>
+                  </div>
+                  <div className="mt-2 flex items-baseline gap-1">
+                    <span className="text-lg font-black text-gray-900">{stage.count}</span>
+                    <span className="text-[10px] text-gray-400 font-semibold">({pct}%)</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       </div>
 
       {/* Filter Toolbar */}
-      <div className="flex flex-col lg:flex-row items-center gap-4 bg-white p-4 rounded-[28px] border border-gray-100 shadow-sm">
+      <div className="flex flex-col lg:flex-row items-center justify-between gap-4 bg-white p-4 rounded-[28px] border border-gray-100 shadow-sm">
         {/* Search */}
         <div className="flex-1 w-full bg-gray-50 border border-transparent rounded-2xl px-5 py-3.5 flex items-center gap-3 focus-within:bg-white focus-within:border-blue-600/30 transition-all group shadow-inner">
           <Search size={18} className="text-gray-300 group-focus-within:text-blue-600 transition-colors" />
           <input
-            placeholder="Search by name, email, phone, or college..."
+            placeholder="Search by name, email, skills, or position..."
             className="bg-transparent border-none outline-none text-sm w-full text-gray-900 placeholder-gray-300 font-semibold italic tracking-tight"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -289,6 +456,20 @@ export default function AdminCareersPage() {
 
         {/* Filters and Actions */}
         <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
+          {/* Star Filter Button */}
+          <button
+            onClick={() => setStarredFilter(!starredFilter)}
+            className={`flex items-center gap-1.5 px-5 py-3.5 rounded-2xl text-xs font-bold transition-all border active:scale-95 shadow-sm cursor-pointer ${
+              starredFilter
+                ? "bg-amber-500 text-white border-amber-500 hover:bg-amber-600"
+                : "bg-white text-gray-500 border-gray-100 hover:bg-gray-50"
+            }`}
+            title="Filter starred candidates"
+          >
+            <Star size={16} className={starredFilter ? "fill-white" : ""} />
+            Starred Only
+          </button>
+
           {/* Status */}
           <select
             className="bg-white border border-gray-100 rounded-2xl px-5 py-3.5 text-xs font-bold outline-none cursor-pointer hover:bg-gray-50 transition-all text-gray-500 hover:text-gray-900 shadow-sm"
@@ -297,10 +478,24 @@ export default function AdminCareersPage() {
           >
             <option value="all">All Stages</option>
             <option value="New">New</option>
-            <option value="Shortlisted">Shortlisted</option>
-            <option value="Interview">Interview</option>
+            <option value="Screening">Screening</option>
+            <option value="Technical">Technical</option>
+            <option value="HR">HR</option>
+            <option value="Offer">Offer</option>
             <option value="Hired">Hired</option>
             <option value="Rejected">Rejected</option>
+          </select>
+
+          {/* Sort By */}
+          <select
+            className="bg-white border border-gray-100 rounded-2xl px-5 py-3.5 text-xs font-bold outline-none cursor-pointer hover:bg-gray-50 transition-all text-gray-500 hover:text-gray-900 shadow-sm"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as "newest" | "oldest" | "experience" | "salary")}
+          >
+            <option value="newest">Applied: Newest</option>
+            <option value="oldest">Applied: Oldest</option>
+            <option value="experience">Experience: High → Low</option>
+            <option value="salary">Expected Salary: Low → High</option>
           </select>
 
           {/* Time Filter */}
@@ -319,7 +514,7 @@ export default function AdminCareersPage() {
           <button
             onClick={handleExportCSV}
             disabled={filteredApplications.length === 0}
-            className="flex items-center gap-2 bg-emerald-500 text-white hover:bg-emerald-600 disabled:opacity-30 disabled:cursor-not-allowed px-5 py-3.5 rounded-2xl text-xs font-bold transition-all shadow-sm active:scale-95 whitespace-nowrap"
+            className="flex items-center gap-2 bg-emerald-500 text-white hover:bg-emerald-600 disabled:opacity-30 disabled:cursor-not-allowed px-5 py-3.5 rounded-2xl text-xs font-bold transition-all shadow-sm active:scale-95 whitespace-nowrap cursor-pointer"
           >
             <FileSpreadsheet size={16} />
             Export CSV
@@ -358,12 +553,24 @@ export default function AdminCareersPage() {
                     className="group hover:bg-gray-50/50 transition-all cursor-default"
                   >
                     <td className="px-8 py-6">
-                      <div className="flex items-center gap-4">
+                      <div className="flex items-center gap-3">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleStar(app.id, app.starred || false);
+                          }}
+                          className="p-1.5 hover:text-amber-500 transition-colors text-gray-300 cursor-pointer"
+                          title={app.starred ? "Unstar candidate" : "Star candidate"}
+                        >
+                          <Star size={16} className={app.starred ? "fill-amber-400 text-amber-500" : ""} />
+                        </button>
                         <div className="w-12 h-12 rounded-2xl bg-white border border-gray-100 text-gray-400 font-bold flex items-center justify-center text-lg shadow-sm group-hover:bg-blue-600 group-hover:text-white group-hover:border-blue-600 transition-all duration-500 shrink-0">
                           {app.fullName.charAt(0)}
                         </div>
                         <div className="space-y-0.5 min-w-0">
-                          <span className="text-[15px] font-bold text-gray-900 leading-none block truncate">{app.fullName}</span>
+                          <Link href={`/admin/careers/${app.id}`} className="text-[15px] font-bold text-gray-900 leading-none block truncate hover:text-blue-600 transition-colors">
+                            {app.fullName}
+                          </Link>
                           <span className="text-[10px] font-mono font-black text-brand-accent uppercase tracking-widest block">{app.appId}</span>
                         </div>
                       </div>
@@ -387,13 +594,13 @@ export default function AdminCareersPage() {
                     </td>
                     <td className="px-8 py-6 text-right">
                       <div className="flex items-center justify-end gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button
-                          onClick={() => setSelectedApp(app)}
+                        <Link
+                          href={`/admin/careers/${app.id}`}
                           className="w-9 h-9 rounded-xl bg-white border border-gray-100 flex items-center justify-center text-gray-400 hover:text-blue-600 hover:border-blue-600 transition-all shadow-sm"
                           title="View Application Details"
                         >
                           <Eye size={16} />
-                        </button>
+                        </Link>
                         <a
                           href={`mailto:${app.email}`}
                           className="w-9 h-9 rounded-xl bg-white border border-gray-100 flex items-center justify-center text-gray-400 hover:text-blue-600 hover:border-blue-600 transition-all shadow-sm"
@@ -427,25 +634,26 @@ export default function AdminCareersPage() {
                           </div>
                         )}
                         <button
-                          onClick={() => updateStatus(app.id, "Shortlisted")}
-                          disabled={!app.resumeURL || app.status === "Shortlisted"}
+                          onClick={() => updateStatus(app.id, "Screening")}
+                          disabled={!app.resumeURL || app.status === "Screening"}
                           className="w-9 h-9 rounded-xl bg-white border border-gray-100 flex items-center justify-center text-gray-400 hover:text-emerald-600 hover:border-emerald-600 disabled:opacity-30 disabled:hover:border-gray-100 disabled:hover:text-gray-400 transition-all shadow-sm"
-                          title="Shortlist"
+                          title="Move to Screening"
                         >
                           <CheckCircle size={16} className="text-emerald-500" />
                         </button>
                         <button
                           onClick={() => updateStatus(app.id, "Rejected")}
-                          disabled={!app.resumeURL || app.status === "Rejected"}
-                          className="w-9 h-9 rounded-xl bg-white border border-gray-100 flex items-center justify-center text-gray-400 hover:text-red-600 hover:border-red-600 disabled:opacity-30 disabled:hover:border-gray-100 disabled:hover:text-gray-400 transition-all shadow-sm"
-                          title="Reject"
+                          disabled={!app.resumeURL || app.status === "Rejected" || mockRole === "Recruiter"}
+                          className="w-9 h-9 rounded-xl bg-white border border-gray-100 flex items-center justify-center text-gray-400 hover:text-red-600 hover:border-red-600 disabled:opacity-30 disabled:hover:border-gray-100 disabled:hover:text-gray-400 transition-all shadow-sm disabled:cursor-not-allowed"
+                          title={mockRole === "Recruiter" ? "Rejected action restricted to Manager/Admin" : "Reject Candidate"}
                         >
                           <Ban size={16} className="text-red-500" />
                         </button>
                         <button
                           onClick={() => deleteApplication(app.id)}
-                          className="w-9 h-9 rounded-xl bg-white border border-gray-100 flex items-center justify-center text-gray-400 hover:text-red-600 hover:border-red-600 transition-all shadow-sm"
-                          title="Delete Application"
+                          disabled={mockRole !== "Admin"}
+                          className="w-9 h-9 rounded-xl bg-white border border-gray-100 flex items-center justify-center text-gray-400 hover:text-red-600 hover:border-red-600 disabled:opacity-30 disabled:hover:border-gray-100 disabled:hover:text-gray-400 transition-all shadow-sm disabled:cursor-not-allowed"
+                          title={mockRole !== "Admin" ? "Delete restricted to Admin" : "Delete Application"}
                         >
                           <Trash2 size={16} />
                         </button>

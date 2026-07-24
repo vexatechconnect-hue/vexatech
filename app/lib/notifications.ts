@@ -244,3 +244,29 @@ export async function sendCareerNotifications(appData: {
     throw error;
   }
 }
+
+export async function sendCustomCandidateEmail(toEmail: string, subject: string, htmlContent: string) {
+  const mailOptions = {
+    from: `"VEXA TECH Recruitment" <${process.env.GMAIL_USER}>`,
+    to: toEmail,
+    subject: subject,
+    html: `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1d1d1f; max-width: 600px; margin: 0 auto; border: 1px solid #e5e5e7; border-radius: 24px; overflow: hidden; background: #ffffff; box-shadow: 0 4px 20px rgba(0,0,0,0.02);">
+        <div style="background: #0071e3; padding: 24px 32px; text-align: center;">
+          <h1 style="color: #ffffff; margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.5px;">VEXA TECH</h1>
+        </div>
+        <div style="padding: 32px; line-height: 1.6; font-size: 14px; color: #1d1d1f; white-space: pre-wrap;">${htmlContent}</div>
+        <div style="background: #f5f5f7; padding: 20px; text-align: center; border-top: 1px solid #e5e5e7;">
+          <p style="font-size: 11px; color: #86868b; margin: 0;">This email was sent via VEXA TECH Recruitment Dashboard.</p>
+        </div>
+      </div>
+    `,
+  };
+
+  try {
+    await transporter.sendMail(mailOptions);
+  } catch (error) {
+    console.error("Error sending custom candidate email:", error);
+    throw error;
+  }
+}
