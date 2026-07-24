@@ -72,7 +72,7 @@ export default function Navbar() {
             className="w-8 h-8 md:w-9 md:h-9 flex items-center justify-center transition-transform duration-500 ease-out group-hover:rotate-6"
           >
             <Image
-              src="/vexatechlogo.svg"
+              src="/vexatechlogo.png"
               alt="VEXA TECH"
               width={36}
               height={36}

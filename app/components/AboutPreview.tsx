@@ -64,7 +64,7 @@ export default function AboutPreview() {
                 }}
                 className="relative w-36 h-36 md:w-44 md:h-44 z-10 drop-shadow-[0_4px_16px_rgba(124,58,237,0.2)]"
               >
-                <Image src="/vexatechlogo.svg" alt="VEXA TECH" fill className="object-contain" />
+                <Image src="/vexatechlogo.png" alt="VEXA TECH" fill className="object-contain" />
               </motion.div>
             </div>
           </motion.div>

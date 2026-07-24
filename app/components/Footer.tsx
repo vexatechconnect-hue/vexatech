@@ -145,7 +145,7 @@ export default function Footer() {
             <Link href="/" className="inline-flex items-center gap-3.5 group mb-6">
               <div className="w-10 h-10 flex items-center justify-center bg-black/5 border border-black/5 rounded-xl transition-all duration-300 group-hover:border-brand-accent">
                 <Image
-                  src="/vexatechlogo.svg"
+                  src="/vexatechlogo.png"
                   alt="VEXA TECH"
                   width={28}
                   height={28}

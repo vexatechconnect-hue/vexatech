@@ -107,7 +107,7 @@ export default function About() {
                 {/* Logo */}
                 <div className="relative w-1/2 h-1/2 transform transition-all duration-1000 group-hover:scale-105 drop-shadow-[0_4px_16px_rgba(124,58,237,0.2)]">
                   <Image
-                    src="/vexatechlogo.svg"
+                    src="/vexatechlogo.png"
                     alt="VEXA TECH Logo"
                     fill
                     className="object-contain"
